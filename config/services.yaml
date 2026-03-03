@@ -1,0 +1,68 @@
+parameters:
+    app.mailer_from: 'noreply@smart-tasker.dev'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    # ── Auto-discovery ───────────────────────────────────────────────────────
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Domain/Entity/'
+            - '../src/Domain/ValueObject/'
+            - '../src/Domain/Event/'
+            - '../src/Domain/Exception/'
+            - '../src/Kernel.php'
+
+    # ── DIP: Bind interfaces to concrete implementations ─────────────────────
+
+    App\Domain\Repository\UserRepositoryInterface:
+        alias: App\Infrastructure\Persistence\Doctrine\Repository\DoctrineUserRepository
+
+    App\Domain\Repository\TaskRepositoryInterface:
+        alias: App\Infrastructure\Persistence\Doctrine\Repository\DoctrineTaskRepository
+
+    App\Domain\Repository\ProjectRepositoryInterface:
+        alias: App\Infrastructure\Persistence\Doctrine\Repository\DoctrineProjectRepository
+
+    App\Domain\Repository\SkillRepositoryInterface:
+        alias: App\Infrastructure\Persistence\Doctrine\Repository\DoctrineSkillRepository
+
+    App\Domain\Interface\ActivityLoggerInterface:
+        alias: App\Infrastructure\Logger\MonologActivityLogger
+
+    # ── Redis Cached Recommender as the primary TaskRecommenderInterface ──────
+    App\Domain\Interface\TaskRecommenderInterface:
+        alias: App\Infrastructure\Recommendation\RedisCachedRecommender
+
+    App\Infrastructure\Recommendation\RedisCachedRecommender:
+        arguments:
+            $inner: '@App\Infrastructure\Recommendation\CompositeRecommender'
+            $cache: '@cache.app'
+
+    # ── OCP: ScoringStrategies tagged for injection into CompositeRecommender ─
+    App\Infrastructure\Recommendation\WorkloadScoringStrategy:
+        tags: ['app.scoring_strategy']
+
+    App\Infrastructure\Recommendation\SkillMatchScoringStrategy:
+        tags: ['app.scoring_strategy']
+
+    App\Infrastructure\Recommendation\CompositeRecommender:
+        arguments:
+            $strategies: !tagged_iterator app.scoring_strategy
+
+    # ── ISP: Notifiers tagged for injection into NotificationService ──────────
+    App\Infrastructure\Notifier\EmailNotifier:
+        tags: ['app.notifier']
+        arguments:
+            $fromAddress: '%app.mailer_from%'
+
+    App\Infrastructure\Notifier\InAppNotifier:
+        tags: ['app.notifier']
+
+    App\Application\Service\NotificationService:
+        arguments:
+            $notifiers: !tagged_iterator app.notifier

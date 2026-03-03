@@ -1,0 +1,5 @@
+controllers:
+    resource:
+        path: ../src/Api/Rest/Controller/
+        namespace: App\Api\Rest\Controller
+    type: attribute
